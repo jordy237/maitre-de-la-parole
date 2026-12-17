@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@theme {
+  --color-nuit-950: #030616;
+  --color-nuit-900: #060b1f;
+  --color-nuit-800: #0b1433;
+  --color-nuit-700: #13214f;
+  --color-or-300: #fde68a;
+  --color-or-400: #f6c945;
+  --color-or-500: #e3a71a;
+  --color-vert: #22c55e;
+  --color-orange: #f97316;
+  --color-rouge: #ef4444;
+  --font-display: "Cinzel", "Trajan Pro", Georgia, serif;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  color: white;
+  background: radial-gradient(ellipse at top, var(--color-nuit-700), var(--color-nuit-900) 55%, var(--color-nuit-950));
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.text-or-gradient {
+  background: linear-gradient(180deg, var(--color-or-300), var(--color-or-500));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
