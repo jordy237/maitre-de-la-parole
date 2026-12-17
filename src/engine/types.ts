@@ -75,6 +75,8 @@ export interface Durations {
   opponentChoice: number;
   /** Préparation avant le démarrage du chrono au Coup Fatal. */
   fatalPrep: number;
+  /** Temps de présentation (animations, révélation) avant qu'une question s'ouvre. */
+  transition: number;
 }
 
 export const DEFAULT_DURATIONS: Durations = {
@@ -85,6 +87,7 @@ export const DEFAULT_DURATIONS: Durations = {
   coupFatal: 60_000,
   opponentChoice: 20_000,
   fatalPrep: 2_000,
+  transition: 0,
 };
 
 /** Question en cours dans une manche à quatre propositions (coup d'envoi, duel). */
@@ -92,6 +95,8 @@ export interface ChoiceTurn {
   type: 'choice';
   question: ChoiceQuestion;
   playerId: string;
+  /** Instant d'ouverture : aucune action acceptée avant. */
+  opensAt: number;
   deadline: number;
 }
 
@@ -101,12 +106,16 @@ export interface CoupParCoupTurn {
   playerId: string;
   /** Index des propositions déjà sélectionnées (bonnes). */
   picked: number[];
+  /** Instant d'ouverture : aucune action acceptée avant. */
+  opensAt: number;
   deadline: number;
 }
 
 export interface OpponentChoiceTurn {
   type: 'opponent_choice';
   redId: string;
+  /** Instant d'ouverture : aucune action acceptée avant. */
+  opensAt: number;
   deadline: number;
 }
 

@@ -24,8 +24,19 @@ src/
     view.ts        Vue publique : jamais de bonne réponse avant validation
     questions.ts   Source de questions en mémoire
     rng.ts         Aléatoire à graine (bots déterministes)
-  app/           Interface React
+  data/          Banque initiale de questions (références Louis Segond 1910)
+  game/          Banque -> moteur (mélange par graine), palmarès local
+  solo/          SoloGameAdapter et candidats virtuels déterministes
+  host/          Dialogues de l'animateur, synthèse vocale
+  app/           Interface React (accueil, plateau, règles, banque, paramètres)
 ```
+
+## Mode solo
+
+Les trois candidats virtuels ont une probabilité de réussite fixée par niveau (`src/solo/bots.ts`, `LEVEL_SETTINGS`),
+ajustée selon la difficulté de la question. Toutes leurs décisions viennent d'un générateur à graine :
+aucune IA générative, aucun tirage du gagnant. En développement, `/solo?finale=1` lance directement un Coup Fatal
+contre un seul adversaire pour vérifier l'affichage.
 
 Le moteur reçoit toujours l'heure (`now`) de l'appelant : en multijoueur c'est le serveur qui la fournit, ce qui en fait l'autorité pour les chronos, les couleurs et les éliminations.
 

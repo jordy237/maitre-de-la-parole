@@ -123,6 +123,7 @@ function apply(d: GameState, a: Action, ctx: ReduceContext, ev: GameEvent[]): vo
   if (a.type === 'choose_opponent') {
     if (t.type !== 'opponent_choice') throw new RuleError("Ce n'est pas le moment de choisir un adversaire.");
     if (a.playerId !== t.redId) throw new RuleError('Seul le candidat au rouge choisit son adversaire.');
+    if (ctx.now < t.opensAt) throw new RuleError('Patiente encore un instant.');
     if (ctx.now > t.deadline) return autoChooseOpponent(d, ctx, ev);
     return chooseOpponent(d, a.targetId, false, ctx, ev);
   }
@@ -134,6 +135,7 @@ function apply(d: GameState, a: Action, ctx: ReduceContext, ev: GameEvent[]): vo
 
   if (a.type === 'pass') throw new RuleError('Impossible de passer dans cette manche.');
 
+  if (ctx.now < t.opensAt) throw new RuleError("La question n'est pas encore ouverte.");
   if (ctx.now > t.deadline) return onTimeout(d, ctx, ev);
 
   if (t.type === 'choice') return choiceAnswer(d, a.optionIndex, ctx, ev);
@@ -163,6 +165,10 @@ function setPhase(d: GameState, phase: GameState['phase'], ev: GameEvent[]) {
     d.phase = phase;
     ev.push({ type: 'phase_changed', phase });
   }
+}
+
+function openWindow(now: number, transition: number, duration: number) {
+  return { opensAt: now + transition, deadline: now + transition + duration };
 }
 
 function nextActiveIndex(d: GameState, from: number): number {
@@ -202,17 +208,18 @@ function askNextInRotation(d: GameState, ctx: ReduceContext, ev: GameEvent[], ne
 
   if (d.phase === 'coup_envoi') {
     const q = draw(d, 'qcm', ctx) as ChoiceQuestion;
-    d.turn = { type: 'choice', question: q, playerId: player.id, deadline: ctx.now + d.durations.coupEnvoi };
+    d.turn = { type: 'choice', question: q, playerId: player.id, ...openWindow(ctx.now, d.durations.transition, d.durations.coupEnvoi) };
     ev.push({ type: 'question_asked', playerId: player.id, questionId: q.id });
     return;
   }
   if (d.phase === 'coup_par_coup') {
     const prev = d.turn;
     if (!newQuestion && prev?.type === 'coup_par_coup') {
-      d.turn = { ...prev, playerId: player.id, deadline: ctx.now + d.durations.coupParCoup };
+      // Même question, candidat suivant : présentation plus courte.
+      d.turn = { ...prev, playerId: player.id, ...openWindow(ctx.now, Math.min(d.durations.transition, 1_500), d.durations.coupParCoup) };
     } else {
       const q = draw(d, 'coup_par_coup', ctx) as CoupParCoupQuestion;
-      d.turn = { type: 'coup_par_coup', question: q, playerId: player.id, picked: [], deadline: ctx.now + d.durations.coupParCoup };
+      d.turn = { type: 'coup_par_coup', question: q, playerId: player.id, picked: [], ...openWindow(ctx.now, d.durations.transition, d.durations.coupParCoup) };
       ev.push({ type: 'question_asked', playerId: player.id, questionId: q.id });
     }
     return;
@@ -239,7 +246,7 @@ function applyError(d: GameState, playerId: string, ctx: ReduceContext, ev: Game
   d.duel = { number: d.phase === 'coup_par_coup' ? 2 : 1, redId: playerId };
   setPhase(d, 'duel_choice', ev);
   d.turnNo++;
-  d.turn = { type: 'opponent_choice', redId: playerId, deadline: ctx.now + d.durations.opponentChoice };
+  d.turn = { type: 'opponent_choice', redId: playerId, ...openWindow(ctx.now, d.durations.transition, d.durations.opponentChoice) };
   ev.push({ type: 'red_must_choose', playerId });
   return true;
 }
@@ -294,7 +301,7 @@ function chooseOpponent(d: GameState, targetId: string, automatic: boolean, ctx:
   const q = draw(d, 'duel', ctx) as ChoiceQuestion;
   d.turnNo++;
   const duration = duel.number === 1 ? d.durations.duel1 : d.durations.duel2;
-  d.turn = { type: 'choice', question: q, playerId: targetId, deadline: ctx.now + duration };
+  d.turn = { type: 'choice', question: q, playerId: targetId, ...openWindow(ctx.now, d.durations.transition, duration) };
   ev.push({ type: 'question_asked', playerId: targetId, questionId: q.id });
 }
 
@@ -368,7 +375,7 @@ function askFatal(d: GameState, playerId: string, withPrep: boolean, ctx: Reduce
     type: 'fatal',
     question: q,
     playerId,
-    clockStartedAt: ctx.now + (withPrep ? d.durations.fatalPrep : 0),
+    clockStartedAt: ctx.now + (withPrep ? Math.max(d.durations.fatalPrep, d.durations.transition) : 0),
   };
   ev.push({ type: 'question_asked', playerId, questionId: q.id });
 }
@@ -442,7 +449,10 @@ function resume(d: GameState, ctx: ReduceContext, ev: GameEvent[]) {
   const t = d.turn;
   if (t) {
     if (t.type === 'fatal') t.clockStartedAt += delta;
-    else t.deadline += delta;
+    else {
+      t.opensAt += delta;
+      t.deadline += delta;
+    }
   }
   d.pausedAt = null;
   ev.push({ type: 'resumed' });
@@ -463,13 +473,13 @@ function cancelQuestion(d: GameState, reason: string, ctx: ReduceContext, ev: Ga
     d.turn = { ...t, question: q, clockStartedAt: now + d.durations.fatalPrep };
   } else if (t.type === 'coup_par_coup') {
     const q = draw(d, 'coup_par_coup', ctx) as CoupParCoupQuestion;
-    d.turn = { ...t, question: q, picked: [], deadline: now + d.durations.coupParCoup };
+    d.turn = { ...t, question: q, picked: [], ...openWindow(now, d.durations.transition, d.durations.coupParCoup) };
   } else {
     const kind = d.phase === 'duel' ? 'duel' : 'qcm';
     const duration =
       d.phase === 'duel' ? (d.duel?.number === 2 ? d.durations.duel2 : d.durations.duel1) : d.durations.coupEnvoi;
     const q = draw(d, kind, ctx) as ChoiceQuestion;
-    d.turn = { ...t, question: q, deadline: now + duration };
+    d.turn = { ...t, question: q, ...openWindow(now, d.durations.transition, duration) };
   }
   ev.push({ type: 'question_asked', playerId: d.turn.playerId, questionId: d.turn.question.id });
 }

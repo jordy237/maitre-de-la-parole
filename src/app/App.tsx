@@ -1,12 +1,38 @@
-/** Socle provisoire : l'écran d'accueil complet arrive en phase 3. */
+import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { Home } from './pages/Home';
+import { Rules } from './pages/Rules';
+import { ChampionsHistory, Leaderboard } from './pages/Champions';
+import { QuestionBank } from './pages/QuestionBank';
+import { SettingsPage } from './pages/SettingsPage';
+import { SoloPage } from './solo/SoloPage';
+import { Page } from './components/ui';
+
+function NotFound() {
+  return (
+    <Page title="Page introuvable">
+      <p className="text-white/70">
+        Cette page n’existe pas.{' '}
+        <Link to="/" className="text-or-300 underline">
+          Retour à l’accueil
+        </Link>
+      </p>
+    </Page>
+  );
+}
+
 export function App() {
   return (
-    <main className="flex min-h-full flex-col items-center justify-center gap-4 p-6 text-center">
-      <h1 className="font-[family-name:var(--font-display)] text-4xl font-bold tracking-widest text-or-gradient sm:text-6xl">
-        LE MAÎTRE DE LA PAROLE
-      </h1>
-      <p className="text-lg text-white/80">Une question. Une réponse. Un champion.</p>
-      <p className="text-sm text-white/50">Application en cours de construction.</p>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/solo" element={<SoloPage />} />
+        <Route path="/regles" element={<Rules />} />
+        <Route path="/classement" element={<Leaderboard />} />
+        <Route path="/champions" element={<ChampionsHistory />} />
+        <Route path="/questions" element={<QuestionBank />} />
+        <Route path="/parametres" element={<SettingsPage />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </BrowserRouter>
   );
 }
